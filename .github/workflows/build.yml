@@ -2068,6 +2068,42 @@ jobs:
           echo "TRIM_UNUSED_KSYMS now: $(grep -E '^CONFIG_TRIM_UNUSED_KSYMS=|^# CONFIG_TRIM_UNUSED_KSYMS is not set' "$CFG" | head -1)"
           echo "WHITELIST now: $(grep -c '^CONFIG_UNUSED_KSYMS_WHITELIST' "$CFG")"
 
+          # ===== 5.10 实际走 build/build.sh（不是 bazel fragment），trim 由 ACK build 配置强制打开 =====
+          echo "=== KMI trim diagnostics ==="
+          grep -nE 'TRIM_NONLISTED_KMI|TRIM_UNUSED_KSYMS|UNUSED_KSYMS_WHITELIST' \
+            ./common/build.config.gki ./common/build.config.gki.aarch64 ./common/build.config.aarch64 \
+            ./common/build.config.common build/build.sh build/build_utils.sh 2>/dev/null || true
+
+          # 1) build 配置里的 TRIM_NONLISTED_KMI 默认 1 → 改成 0
+          for f in ./common/build.config.gki ./common/build.config.gki.aarch64; do
+            [ -f "$f" ] || continue
+            if grep -qE '^TRIM_NONLISTED_KMI=' "$f"; then
+              sed -i -E 's/^TRIM_NONLISTED_KMI=.*/TRIM_NONLISTED_KMI=0/' "$f"
+            else
+              echo 'TRIM_NONLISTED_KMI=0' >> "$f"
+            fi
+            echo "patched $f -> $(grep -nE '^TRIM_NONLISTED_KMI=' "$f" | head -1)"
+          done
+
+          # 2) build.sh 若硬编码 trim 开关也一并关掉
+          if [ -f build/build.sh ]; then
+            sed -i -E 's/^(TRIM_NONLISTED_KMI=)[^$].*/\10/' build/build.sh || true
+            grep -nE 'TRIM_NONLISTED_KMI' build/build.sh | head -5 || true
+          fi
+
+          # 3) 兜底：Kconfig 里让 TRIM_UNUSED_KSYMS 依赖恒不满足（未定义符号求值为 n → 选项恒为 not set，
+          #    连带 UNUSED_KSYMS_WHITELIST 失效）
+          if [ -f ./common/init/Kconfig ] && grep -qE '^config TRIM_UNUSED_KSYMS$' ./common/init/Kconfig; then
+            if ! grep -q 'KSU_ALLOW_TRIM_UNUSED_KSYMS' ./common/init/Kconfig; then
+              awk '/^config TRIM_UNUSED_KSYMS$/ {f=1} f && /^[[:space:]]*depends on !UNUSED_SYMBOLS[[:space:]]*$/ {print $0 " && KSU_ALLOW_TRIM_UNUSED_KSYMS"; next} f && /^$/ {f=0} {print}' \
+                ./common/init/Kconfig > ./common/init/Kconfig.tmp && mv ./common/init/Kconfig.tmp ./common/init/Kconfig
+            fi
+            echo "--- init/Kconfig trim block ---"
+            grep -nA4 '^config TRIM_UNUSED_KSYMS$' ./common/init/Kconfig || true
+          else
+            echo "WARN: init/Kconfig TRIM_UNUSED_KSYMS block not found"
+          fi
+
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
@@ -2108,7 +2144,7 @@ jobs:
               fi
 
               if [ -f "build/build.sh" ]; then
-                LTO=thin BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh CC="/usr/bin/ccache clang" || exit 1
+                LTO=thin TRIM_NONLISTED_KMI=0 BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh CC="/usr/bin/ccache clang" || exit 1
                 strings "out/${{ inputs.android_version }}-${{ inputs.kernel_version }}/dist/Image" | grep 'Linux version'
               else
                 # 提取 gki_defconfig 修改到 fragment，避免 bazel trim 检查失败
