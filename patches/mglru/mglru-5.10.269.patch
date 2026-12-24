@@ -1584,7 +1584,7 @@ index 16b2bc4..0f2fe6b 100644
  
  		__ClearPageWaiters(page);
 diff --git a/mm/vmscan.c b/mm/vmscan.c
-index e1fc36e..c9bcdf8 100644
+index e1fc36e..516f6b0 100644
 --- a/mm/vmscan.c
 +++ b/mm/vmscan.c
 @@ -51,6 +51,10 @@
@@ -3549,7 +3549,7 @@ index e1fc36e..c9bcdf8 100644
 +	}
 +
 +	/* ineligible */
-+	if (zone > sc->reclaim_idx || skip_cma(page, sc)) {
++	if (zone > sc->reclaim_idx) {
 +		gen = page_inc_gen(lruvec, page, false);
 +		list_move_tail(&page->lru, &lrugen->lists[gen][type][zone]);
 +		return true;
