@@ -411,6 +411,11 @@ on:
         required: false
         type: string
         default: ""
+      use_mglru:
+        description: "启用 MGLRU 多代 LRU（实验性，仅 android12-5.10）"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   resolve-version:
@@ -595,6 +600,7 @@ jobs:
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
       supp_op: ${{ inputs.supp_op || false }}
       opt_group: ${{ inputs.opt_group || '' }}
+      use_mglru: ${{ inputs.use_mglru || false }}
       enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ startsWith(inputs.droidspaces, '678') && '678' || startsWith(inputs.droidspaces, '123') && '123' || startsWith(inputs.droidspaces, '345') && '345' || 'off' }}
