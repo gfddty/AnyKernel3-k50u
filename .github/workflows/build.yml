@@ -121,11 +121,6 @@ on:
         required: false
         type: string
         default: ""
-      use_mglru:
-        description: "启用 MGLRU 多代 LRU（实验性，仅 android12-5.10）"
-        required: false
-        type: boolean
-        default: false
 
 jobs:
   build-kernel:
@@ -159,7 +154,6 @@ jobs:
           echo "KPM 功能      : ${{ inputs.use_kpm && '开启' || '关闭' }}"
           echo "NoMount 元模块: ${{ inputs.use_nomount && '开启' || '关闭' }}"
           echo "Re-Kernel     : ${{ inputs.use_rekernel }}"
-          echo "MGLRU         : ${{ inputs.use_mglru }}"
           echo "CVE-2026-43499: ${{ inputs.cve_2026_43499_patch }}"
           echo "Droidspaces   : ${{ inputs.droidspaces }}"
           echo "NTSync        : ${{ inputs.droidspaces_ntsync }}"
@@ -836,7 +830,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/sukisu_seccomp_filter/apply.sh" KernelSU
 
       - name: 应用 MGLRU 多代 LRU 补丁（实验性）
-        if: inputs.use_mglru
+        if: contains(inputs.opt_group, 'MGLRU')
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           if [ "${{ inputs.android_version }}" != "android12" ] || [ "${{ inputs.kernel_version }}" != "5.10" ]; then
@@ -1720,7 +1714,7 @@ jobs:
           # 注意 kleaf 的 savedefconfig 校验发生在 fragment 应用之前，这一行影响不到它
           # （该校验由 scripts/kleaf_fixes/disable_check_defconfig.py 关闭）。
           grep -q '^CONFIG_KALLSYMS_ALL=y$' "$DEFCONFIG" || echo 'CONFIG_KALLSYMS_ALL=y' >> "$DEFCONFIG"
-          if [ "${{ inputs.use_mglru }}" = "true" ]; then
+          if [[ "${{ inputs.opt_group }}" == *MGLRU* ]]; then
             grep -q '^CONFIG_LRU_GEN=y$' "$DEFCONFIG" || echo 'CONFIG_LRU_GEN=y' >> "$DEFCONFIG"
             grep -q '^CONFIG_LRU_GEN_ENABLED=y$' "$DEFCONFIG" || echo 'CONFIG_LRU_GEN_ENABLED=y' >> "$DEFCONFIG"
           fi
@@ -1868,6 +1862,7 @@ jobs:
           OPT_GROUP: ${{ inputs.opt_group }}
         run: |
           set -euo pipefail
+          OPT_GROUP="${OPT_GROUP%+MGLRU}"
           echo "=== OPT2 group: $OPT_GROUP ==="
           case "$OPT_GROUP" in
             A1) SYMS="UBSAN" ;;
