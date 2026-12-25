@@ -1584,7 +1584,7 @@ index 16b2bc4..0f2fe6b 100644
  
  		__ClearPageWaiters(page);
 diff --git a/mm/vmscan.c b/mm/vmscan.c
-index e1fc36e..516f6b0 100644
+index e1fc36e..1b12416 100644
 --- a/mm/vmscan.c
 +++ b/mm/vmscan.c
 @@ -51,6 +51,10 @@
@@ -4925,12 +4925,20 @@ index e1fc36e..516f6b0 100644
  	unsigned long file;
  
 +	if (lru_gen_enabled())
-+		return;
++		goto shrink_memcgs;
 +
  	target_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);
  
  again:
-@@ -3105,6 +5897,9 @@ static void snapshot_refaults(struct mem_cgroup *target_memcg, pg_data_t *pgdat)
+@@ -2884,6 +5676,7 @@ again:
+ 			anon >> sc->priority;
+ 	}
+ 
++shrink_memcgs:
+ 	shrink_node_memcgs(pgdat, sc);
+ 
+ 	if (reclaim_state) {
+@@ -3105,6 +5898,9 @@ static void snapshot_refaults(struct mem_cgroup *target_memcg, pg_data_t *pgdat)
  	struct lruvec *target_lruvec;
  	unsigned long refaults;
  
@@ -4940,7 +4948,7 @@ index e1fc36e..516f6b0 100644
  	target_lruvec = mem_cgroup_lruvec(target_memcg, pgdat);
  	refaults = lruvec_page_state(target_lruvec, WORKINGSET_ACTIVATE_ANON);
  	target_lruvec->refaults[0] = refaults;
-@@ -3475,12 +6270,16 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
+@@ -3475,12 +6271,16 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
  EXPORT_SYMBOL_GPL(try_to_free_mem_cgroup_pages);
  #endif
  
@@ -4959,7 +4967,7 @@ index e1fc36e..516f6b0 100644
  	if (!total_swap_pages)
  		return;
  
-@@ -3764,12 +6563,11 @@ restart:
+@@ -3764,12 +6564,11 @@ restart:
  		sc.may_swap = !nr_boost_reclaim;
  
  		/*
