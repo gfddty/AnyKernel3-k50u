@@ -1584,7 +1584,7 @@ index 16b2bc4..0f2fe6b 100644
  
  		__ClearPageWaiters(page);
 diff --git a/mm/vmscan.c b/mm/vmscan.c
-index e1fc36e..1b12416 100644
+index e1fc36e..46ba857 100644
 --- a/mm/vmscan.c
 +++ b/mm/vmscan.c
 @@ -51,6 +51,10 @@
@@ -1702,7 +1702,7 @@ index e1fc36e..1b12416 100644
  			nr_moved += nr_pages;
  			if (PageActive(page))
  				workingset_age_nonresident(lruvec, nr_pages);
-@@ -2535,259 +2561,3025 @@ out:
+@@ -2535,255 +2561,3018 @@ out:
  	}
  }
  
@@ -4923,13 +4923,16 @@ index e1fc36e..1b12416 100644
  	struct lruvec *target_lruvec;
  	bool reclaimable = false;
  	unsigned long file;
+@@ -2796,6 +5585,9 @@ again:
+ 	nr_reclaimed = sc->nr_reclaimed;
+ 	nr_scanned = sc->nr_scanned;
  
 +	if (lru_gen_enabled())
 +		goto shrink_memcgs;
 +
- 	target_lruvec = mem_cgroup_lruvec(sc->target_mem_cgroup, pgdat);
- 
- again:
+ 	/*
+ 	 * Determine the scan balance between anon and file LRUs.
+ 	 */
 @@ -2884,6 +5676,7 @@ again:
  			anon >> sc->priority;
  	}
