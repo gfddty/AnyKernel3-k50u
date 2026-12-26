@@ -1869,6 +1869,7 @@ jobs:
             A2) SYMS="KASAN" ;;
             A3) SYMS="DEBUG_LIST SCHED_DEBUG SCHEDSTATS SCHED_INFO" ;;
             A4) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
+            NB6) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
             A5) SYMS="KFENCE SHADOW_CALL_STACK PAGE_OWNER" ;;
             A6) SYMS="DEBUG_MEMORY_INIT BUG_ON_DATA_CORRUPTION" ;;
             B1) SYMS="UBSAN UBSAN_TRAP UBSAN_SANITIZE_ALL UBSAN_BOUNDS UBSAN_ARRAY_BOUNDS UBSAN_LOCAL_BOUNDS KASAN KASAN_HW_TAGS" ;;
@@ -1891,9 +1892,22 @@ jobs:
               echo "# CONFIG_${s} is not set" >> "$DEFCONFIG"
             fi
           done
-          if [ "${OPT_GROUP:-}" = "A4" ] || [ "${OPT_GROUP:-}" = "ALL" ] || [ "${OPT_GROUP:-}" = "B2" ] || [ "${OPT_GROUP:-}" = "DIAGALL" ]; then
+          if [ "${OPT_GROUP:-}" = "A4" ] || [ "${OPT_GROUP:-}" = "NB6" ] || [ "${OPT_GROUP:-}" = "ALL" ] || [ "${OPT_GROUP:-}" = "B2" ] || [ "${OPT_GROUP:-}" = "DIAGALL" ]; then
             sed -i -E 's/^# CONFIG_INIT_STACK_NONE is not set$/CONFIG_INIT_STACK_NONE=y/' "$DEFCONFIG"
             grep -q '^CONFIG_INIT_STACK_NONE=y$' "$DEFCONFIG" || echo 'CONFIG_INIT_STACK_NONE=y' >> "$DEFCONFIG"
+          fi
+          if [ "${OPT_GROUP:-}" = "NB6" ]; then
+            # NB6: ports from newer kernels - PSI (drop cgroup_disable=pressure) + BLK_WBT + KSU_NOPRINTK
+            sed -i -E 's/cgroup_disable=pressure ?//' "$DEFCONFIG"
+            for s in BLK_WBT BLK_WBT_MQ KSU_NOPRINTK; do
+              if grep -qE "^# CONFIG_${s} is not set$" "$DEFCONFIG"; then
+                sed -i -E "s/^# CONFIG_${s} is not set$/CONFIG_${s}=y/" "$DEFCONFIG"
+              elif grep -qE "^CONFIG_${s}=" "$DEFCONFIG"; then
+                sed -i -E "s/^CONFIG_${s}=.*/CONFIG_${s}=y/" "$DEFCONFIG"
+              else
+                echo "CONFIG_${s}=y" >> "$DEFCONFIG"
+              fi
+            done
           fi
           echo "OPT2 group ${OPT_GROUP:-} applied: $(grep -cE '^# CONFIG_.* is not set' "$DEFCONFIG") not-set lines"
 
