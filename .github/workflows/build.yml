@@ -855,7 +855,7 @@ jobs:
           git status --short | head -n 40 || true
 
       - name: 应用 BORE 调度器 + ADIOS I/O 调度器补丁（NB7）
-        if: contains(inputs.opt_group, 'NB7')
+        if: contains(inputs.opt_group, 'NB7') || contains(inputs.opt_group, 'NB8')
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           set -euo pipefail
