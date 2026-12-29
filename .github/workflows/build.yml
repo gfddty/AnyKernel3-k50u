@@ -873,6 +873,20 @@ jobs:
           fi
           echo "BORE 5.3.0 + ADIOS 3.3.0 patches applied"
 
+      - name: 应用 SCHED_AUTOGROUP KABI 补丁（NB8）
+        if: contains(inputs.opt_group, 'NB8')
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          PATCH_FILE="$GITHUB_WORKSPACE/patches/sched/sched-autogroup-kabi.patch"
+          [ -f "$PATCH_FILE" ] || { echo "::error::missing $PATCH_FILE"; exit 1; }
+          if git rev-parse --git-dir >/dev/null 2>&1; then
+            git apply -p1 --whitespace=nowarn "$PATCH_FILE"
+          else
+            patch -p1 --forward < "$PATCH_FILE"
+          fi
+          echo "SCHED_AUTOGROUP KABI patch applied"
+
       - name: 应用 SUSFS 补丁
         if: inputs.enable_susfs
         working-directory: ${{ env.KERNEL_ROOT }}
@@ -1890,6 +1904,7 @@ jobs:
             A4) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
             NB6) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
             NB7) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
+            NB8) SYMS="INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO" ;;
             A5) SYMS="KFENCE SHADOW_CALL_STACK PAGE_OWNER" ;;
             A6) SYMS="DEBUG_MEMORY_INIT BUG_ON_DATA_CORRUPTION" ;;
             B1) SYMS="UBSAN UBSAN_TRAP UBSAN_SANITIZE_ALL UBSAN_BOUNDS UBSAN_ARRAY_BOUNDS UBSAN_LOCAL_BOUNDS KASAN KASAN_HW_TAGS" ;;
@@ -1912,11 +1927,11 @@ jobs:
               echo "# CONFIG_${s} is not set" >> "$DEFCONFIG"
             fi
           done
-          if [ "${OPT_GROUP:-}" = "A4" ] || [ "${OPT_GROUP:-}" = "NB6" ] || [ "${OPT_GROUP:-}" = "NB7" ] || [ "${OPT_GROUP:-}" = "ALL" ] || [ "${OPT_GROUP:-}" = "B2" ] || [ "${OPT_GROUP:-}" = "DIAGALL" ]; then
+          if [ "${OPT_GROUP:-}" = "A4" ] || [ "${OPT_GROUP:-}" = "NB6" ] || [ "${OPT_GROUP:-}" = "NB7" ] || [ "${OPT_GROUP:-}" = "NB8" ] || [ "${OPT_GROUP:-}" = "ALL" ] || [ "${OPT_GROUP:-}" = "B2" ] || [ "${OPT_GROUP:-}" = "DIAGALL" ]; then
             sed -i -E 's/^# CONFIG_INIT_STACK_NONE is not set$/CONFIG_INIT_STACK_NONE=y/' "$DEFCONFIG"
             grep -q '^CONFIG_INIT_STACK_NONE=y$' "$DEFCONFIG" || echo 'CONFIG_INIT_STACK_NONE=y' >> "$DEFCONFIG"
           fi
-          if [ "${OPT_GROUP:-}" = "NB6" ] || [ "${OPT_GROUP:-}" = "NB7" ]; then
+          if [ "${OPT_GROUP:-}" = "NB6" ] || [ "${OPT_GROUP:-}" = "NB7" ] || [ "${OPT_GROUP:-}" = "NB8" ]; then
             # NB6: ports from newer kernels - PSI (drop cgroup_disable=pressure) + BLK_WBT + KSU_NOPRINTK
             sed -i -E 's/cgroup_disable=pressure ?//' "$DEFCONFIG"
             for s in BLK_WBT BLK_WBT_MQ KSU_NOPRINTK; do
@@ -1928,7 +1943,7 @@ jobs:
                 echo "CONFIG_${s}=y" >> "$DEFCONFIG"
               fi
             done
-            if [ "${OPT_GROUP:-}" = "NB7" ]; then
+            if [ "${OPT_GROUP:-}" = "NB7" ] || [ "${OPT_GROUP:-}" = "NB8" ]; then
               for s in SCHED_BORE MQ_IOSCHED_ADIOS; do
                 if grep -qE "^# CONFIG_${s} is not set$" "$DEFCONFIG"; then
                   sed -i -E "s/^# CONFIG_${s} is not set$/CONFIG_${s}=y/" "$DEFCONFIG"
@@ -1938,6 +1953,17 @@ jobs:
                   echo "CONFIG_${s}=y" >> "$DEFCONFIG"
                 fi
               done
+              if [ "${OPT_GROUP:-}" = "NB8" ]; then
+                for s in SCHED_AUTOGROUP; do
+                  if grep -qE "^# CONFIG_${s} is not set$" "$DEFCONFIG"; then
+                    sed -i -E "s/^# CONFIG_${s} is not set$/CONFIG_${s}=y/" "$DEFCONFIG"
+                  elif grep -qE "^CONFIG_${s}=" "$DEFCONFIG"; then
+                    sed -i -E "s/^CONFIG_${s}=.*/CONFIG_${s}=y/" "$DEFCONFIG"
+                  else
+                    echo "CONFIG_${s}=y" >> "$DEFCONFIG"
+                  fi
+                done
+              fi
             fi
           fi
           echo "OPT2 group ${OPT_GROUP:-} applied: $(grep -cE '^# CONFIG_.* is not set' "$DEFCONFIG") not-set lines"
