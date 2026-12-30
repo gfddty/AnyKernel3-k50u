@@ -874,7 +874,7 @@ jobs:
           echo "BORE 5.3.0 + ADIOS 3.3.0 patches applied"
 
       - name: 应用 SCHED_AUTOGROUP KABI 补丁（NB8）
-        if: contains(inputs.opt_group, 'NB8')
+        if: contains(inputs.opt_group, 'NB8') || contains(inputs.opt_group, 'NB9') || contains(inputs.opt_group, 'NB10')
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           set -euo pipefail
