@@ -1,0 +1,52 @@
+From a799113ccb8be2049641d8fe9f07c2362c4894d6 Mon Sep 17 00:00:00 2001
+From: Kinsey Ho <kinseyho@google.com>
+Date: Wed, 14 Feb 2024 06:05:38 +0000
+Subject: [PATCH] mm/mglru: improve swappiness handling
+
+The reclaimable number of anon pages used to set initial reclaim priority
+is only based on get_swappiness().  Use can_reclaim_anon_pages() to
+include NUMA node demotion.
+
+Also move the swappiness handling of when !__GFP_IO in
+try_to_shrink_lruvec() into isolate_folios().
+
+Link: https://lkml.kernel.org/r/20240214060538.3524462-6-kinseyho@google.com
+Signed-off-by: Kinsey Ho <kinseyho@google.com>
+Cc: Aneesh Kumar K.V <aneesh.kumar@linux.ibm.com>
+Cc: Donet Tom <donettom@linux.vnet.ibm.com>
+Cc: Yu Zhao <yuzhao@google.com>
+Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+Signed-off-by: Juhyung Park <qkrwngud825@gmail.com>
+---
+ mm/vmscan.c | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/mm/vmscan.c b/mm/vmscan.c
+index d3ebd7d3140d..50d415fcdd7a 100644
+--- a/mm/vmscan.c
++++ b/mm/vmscan.c
+@@ -4546,9 +4546,12 @@ static int isolate_pages(struct lruvec *lruvec, struct scan_control *sc, int swa
+ 	DEFINE_MIN_SEQ(lruvec);
+ 
+ 	/*
+-	 * Try to make the obvious choice first. When anon and file are both
+-	 * available from the same generation, interpret swappiness 1 as file
+-	 * first and 200 as anon first.
++	 * Try to make the obvious choice first, and if anon and file are both
++	 * available from the same generation,
++	 * 1. Interpret swappiness 1 as file first and MAX_SWAPPINESS as anon
++	 *    first.
++	 * 2. If !__GFP_IO, file first since clean pagecache is more likely to
++	 *    exist than clean swapcache.
+ 	 */
+ 	if (!swappiness)
+ 		type = LRU_GEN_FILE;
+@@ -4558,6 +4561,8 @@ static int isolate_pages(struct lruvec *lruvec, struct scan_control *sc, int swa
+ 		type = LRU_GEN_FILE;
+ 	else if (swappiness == 200)
+ 		type = LRU_GEN_ANON;
++	else if (!(sc->gfp_mask & __GFP_IO))
++		type = LRU_GEN_FILE;
+ 	else
+ 		type = get_type_to_scan(lruvec, swappiness, &tier);
+ 
